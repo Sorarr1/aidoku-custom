@@ -14,10 +14,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract uploaded source
+        - name: Extract uploaded source
         run: |
           test -f aidoku-mod-source.zip
-          unzip -q aidoku-mod-source.zip -d source
+          rm -rf source
+          mkdir -p source
+          ditto -x -k aidoku-mod-source.zip source
           test -f source/Aidoku.xcodeproj/project.pbxproj
 
       - name: Show Xcode version
