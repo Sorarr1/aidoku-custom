@@ -1,0 +1,63 @@
+name: Build Aidoku from source zip
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract uploaded source
+        run: |
+          test -f aidoku-mod-source.zip
+          unzip -q aidoku-mod-source.zip -d source
+          test -f source/Aidoku.xcodeproj/project.pbxproj
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build unsigned archive
+        run: |
+          xcodebuild \
+            -project source/Aidoku.xcodeproj \
+            -scheme Aidoku \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            archive \
+            -archivePath build/Aidoku.xcarchive \
+            -skipPackagePluginValidation \
+            CODE_SIGN_IDENTITY= \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/Payload
+          cp -R build/Aidoku.xcarchive/Products/Applications/Aidoku.app build/Payload/
+          (cd build && zip -r ../Aidoku-custom-unsigned.ipa Payload)
+
+      - name: Verify version and iOS 18 compatibility
+        run: |
+          app="build/Aidoku.xcarchive/Products/Applications/Aidoku.app"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist"
+          min="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
+          echo "MinimumOSVersion=$min"
+          major="${min%%.*}"
+          if [ "$major" -gt 18 ]; then
+            echo "::error::MinimumOSVersion $min is greater than 18.0; iPadOS 18 cannot install this build."
+            exit 1
+          fi
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aidoku-custom-unsigned-ipa
+          path: Aidoku-custom-unsigned.ipa
+          if-no-files-found: error
