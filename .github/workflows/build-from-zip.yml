@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -63,3 +63,19 @@ jobs:
           name: Aidoku-custom-unsigned-ipa
           path: Aidoku-custom-unsigned.ipa
           if-no-files-found: error
+
+      - name: Publish direct IPA to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="custom-latest"
+          ipa="Aidoku-custom-unsigned.ipa"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$ipa" --clobber
+          else
+            gh release create "$tag" "$ipa" \
+              --title "Aidoku Custom (unsigned IPA)" \
+              --notes "Unsigned build. Sign with your Apple ID before installing." \
+              --prerelease
+          fi
+
